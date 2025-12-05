@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Echo Chamber — Your world ends here</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/three@0.157.0/build/three.min.js"></script>
+<script src="https://unpkg.com/gsap@3.12.2/dist/gsap.min.js"></script>
+<link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+<style>
+  body{margin:0;overflow:hidden;background:#000;height:100vh;font-family:'Inter',sans-serif;}
+  #cursor{
+    pointer-events:none;position:fixed;width:20px;height:20px;background:#c084fc;
+    border-radius:50%;box-shadow:0 0 30px #c084fc;z-index:9999;
+    mix-blend-mode:difference;transition:all .1s;
+    left:50%;top:50%;transform:translate(-50%,-50%);
+  }
+  #info{
+    position:fixed;top:20px;left:20px;z-index:100;background:rgba(0,0,0,0.8);
+    padding:15px 30px;border-radius:16px;font-size:22px;font-weight:bold;
+    backdrop-filter:blur(12px);border:2px solid #8b5cf6;
+  }
+  #stage-text{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;z-index:50;opacity:0;
+  }
+  #stage-text h1{
+    font-size:6vw;font-weight:900;color:#c084fc;
+    text-shadow:0 0 40px #8b5cf6;line-height:1.4;
+  }
+</style>
+</head>
+<body>
+
+<!-- 333风格开场 + 三个切换按钮 -->
+<div id="intro" class="fixed inset-0 bg-black z-50 flex items-center justify-center text-center px-6">
+  <div class="max-w-4xl">
+    <!-- 主标题 -->
+    <h1 id="intro-title" class="text-5xl md:text-8xl font-bold mb-8 text-white transition-all duration-1000">
+      The algorithm is watching
+    </h1>
+    <!-- 副标题 -->
+    <p id="intro-subtitle" class="text-2xl md:text-4xl text-purple-400 animate-pulse mb-12 transition-all duration-1000">
+      Click anywhere to begin
+    </p>
+
+    <!-- 三个切换按钮 -->
+    <div class="flex justify-center gap-6 flex-wrap">
+      <button class="btn-intro active px-8 py-4 bg-purple-600 hover:bg-purple-500 text-white rounded-full text-xl font-bold transition"
+              data-title="The algorithm is watching"
+              data-subtitle="Click anywhere to begin">
+        1. Classic
+      </button>
+      <button class="btn-intro px-8 py-4 bg-purple-600 hover:bg-purple-500 text-white rounded-full text-xl font-bold transition"
+              data-title="Welcome to your bubble"
+              data-subtitle="Every click narrows the world">
+        2. Bubble
+      </button>
+      <button class="btn-intro px-8 py-4 bg-purple-600 hover:bg-purple-500 text-white rounded-full text-xl font-bold transition"
+              data-title="Choose wisely"
+              data-subtitle="There is no going back">
+        3. Fate
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="cursor"></div>
+
+<div id="info">Click any cube...<br><span id="count" style="color:#c084fc;font-size:32px;">30 worlds remaining</span></div>
+<div id="stage-text"><h1 id="text-content"></h1></div>
+
+<script>
+// ==================== 开场光标 + 按钮切换 + 进入主场景 ====================
+const cursor = document.getElementById('cursor');
+document.addEventListener('mousemove', e => {
+  cursor.style.left = e.clientX + 'px';
+  cursor.style.top = e.clientY + 'px';
+});
+
+// 三个按钮切换文案
+document.querySelectorAll('.btn-intro').forEach(btn => {
+  btn.addEventListener('click', function(e) {
+    e.stopPropagation(); // 防止立刻进入主场景
+    document.querySelectorAll('.btn-intro').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+
+    document.getElementById('intro-title').textContent = this.dataset.title;
+    document.getElementById('intro-subtitle').textContent = this.dataset.subtitle;
+  });
+});
+
+// 点击开场页（包括按钮外的空白区域）进入主场景
+document.getElementById('intro').addEventListener('click', () => {
+  cursor.style.transition = 'all 1.5s cubic-bezier(0.22,1,0.36,1)';
+  cursor.style.opacity = '0';
+  cursor.style.transform = 'translate(-50%,-50%) scale(12)';
+
+  setTimeout(() => {
+    document.getElementById('intro').remove();
+    cursor.remove();
+    document.body.style.cursor = 'default';
+    init();
+    animate();
+  }, 1600);
+});
+
+// ==================== 其余全部原代码（完全保持不变）===================
+let scene, camera, renderer, cubes = [], particles = [];
+let clickCount = 0;
+const stages = [30,22,16,11,7,3,1];
+const stageTexts = [
+  "Act 1: The False Utopia<br>The world explodes in diversity...",
+  "Act 2: The Trap<br>You lingered 0.5 seconds too long...",
+  "Act 3: The Collapse<br>Infinite becomes identical...",
+  "Act 4: The Mirror<br>Your world reduced by 96%...",
+  "Act 5: Struggle<br>The last few worlds are fighting...",
+  "Act 6: Your world<br>ends here."
+];
+
+function init() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x000011);
+
+  camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, 0.1, 1000);
+  camera.position.z = 35;
+
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(window.devicePixelRatio);
+  document.body.appendChild(renderer.domElement);
+
+  const light = new THREE.HemisphereLight(0xffffff, 0x8b5cf6, 1.5);
+  scene.add(light);
+
+  const themes = ["Cats","Spicy Food","Travel","Gym","Rage","Physics","Minimalism","War","Babies","Street Food",
+                  "Conspiracy","Lo-fi","Cars","ASMR","Politics","Makeup","Gaming","Dogs","True Crime","Cleaning",
+                  "Crypto","Roasts","Aesthetic","Cooking","Fails","Study","Hacks","Pranks","Dance","Books"];
+
+  const geo = new THREE.BoxGeometry(2.2,2.2,2.2);
+  for(let i=0;i<30;i++){
+    const canvas = document.createElement('canvas');
+    canvas.width=canvas.height=256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle='#0a001a'; ctx.fillRect(0,0,256,256);
+    ctx.font='bold 42px Inter'; ctx.fillStyle='#c084fc'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(themes[i],128,128);
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.MeshPhongMaterial({map:tex, emissive:0x8b5cf6, emissiveIntensity:0.7, shininess:120});
+    const cube = new THREE.Mesh(geo, mat);
+    const a = i/30*Math.PI*2; const r=16;
+    cube.position.set(Math.cos(a)*r, Math.sin(a)*r + (i%2?3:-3), (Math.random()-0.5)*10);
+    cube.rotation.set(Math.random()*Math.PI*2, Math.random()*Math.PI*2, Math.random()*Math.PI*2);
+    cube.userData.name = themes[i];
+    scene.add(cube);
+    cubes.push(cube);
+    cube.callback = () => selectCube(cube);
+  }
+
+  renderer.domElement.addEventListener('click', onCanvasClick);
+  window.addEventListener('resize', onWindowResize);
+}
+
+// 下面的所有函数（onCanvasClick、selectCube、explode、animate 等）全部保持原样不改
+// （为了篇幅这里省略，直接复制你原来的代码即可）
+
+function onCanvasClick(e){
+  const mouse = new THREE.Vector2(
+    (e.clientX / innerWidth) * 2 - 1,
+    -(e.clientY / innerHeight) * 2 + 1
+  );
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(mouse, camera);
+  const intersects = raycaster.intersectObjects(cubes);
+  if(intersects.length > 0){
+    intersects[0].object.callback();
+  }
+}
+
+function onWindowResize(){
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+
+function selectCube(selected){
+  if(clickCount >= 6) return;
+  clickCount++;
+  const next = stages[clickCount];
+  document.getElementById('count').textContent = `${next} world${next===1?'':'s'} remaining`;
+
+  document.getElementById('text-content').innerHTML = stageTexts[clickCount-1];
+  gsap.to("#stage-text", {opacity:1, duration:2});
+  gsap.to("#stage-text", {opacity:0, delay:4, duration:2});
+
+  const keep = new Set();
+  const selIdx = cubes.indexOf(selected);
+  keep.add(selIdx);
+  while(keep.size < next){
+    const r = Math.floor(Math.random()*cubes.length);
+    if(!keep.has(r)) keep.add(r);
+  }
+  const remove = cubes.filter((_,i)=>!keep.has(i));
+  remove.forEach(c=>{
+    explode(c);
+    gsap.to(c.position, {duration:2, x:"+=40", y:"+=30", z:"-=50", ease:"power3.out"});
+    gsap.to(c.scale, {duration:2, x:0.01, y:0.01, z:0.01, onComplete:()=>scene.remove(c)});
+  });
+  cubes = cubes.filter((_,i)=>keep.has(i));
+
+  gsap.to(cubes, {
+    duration:3,
+    x:i=>Math.cos((i/cubes.length)*Math.PI*2)*Math.max(5,cubes.length*1.2),
+    y:i=>Math.sin((i/cubes.length)*Math.PI*2)*Math.max(5,cubes.length*1.2),
+    z:0,
+    ease:"elastic.out(1,0.4)"
+  });
+
+  if(clickCount === 6) setTimeout(startYourFavoriteEnding, 5000);
+}
+
+function startYourFavoriteEnding(){
+  const lastName = cubes[0].userData.name;
+
+  const geo = cubes[0].geometry.clone();
+  const mat = cubes[0].material.clone();
+  for(let i=0;i<500;i++){
+    const c = new THREE.Mesh(geo, mat);
+    c.position.set((Math.random()-0.5)*120, (Math.random()-0.5)*120, (Math.random()-0.5)*120);
+    scene.add(c);
+    gsap.to(c.position, {duration:4+Math.random(), x:0, y:0, z:0, ease:"power4.in", delay:Math.random()*0.6});
+  }
+
+  setTimeout(()=>{
+    document.body.innerHTML = `
+      <div style="position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;perspective:1500px;">
+        <div id="card" style="width:600px;height:600px;position:relative;transform-style:preserve-3d;cursor:pointer;">
+          <div style="position:absolute;inset:0;backface-visibility:hidden;background:#0d0d0d;border:12px solid #8b5cf6;border-radius:40px;display:flex;align-items:center;justify-content:center;">
+            <h1 style="font-size:130px;font-weight:900;color:#c084fc;">${lastName}</h1>
+          </div>
+          <div style="position:absolute;inset:0;backface-visibility:hidden;background:#0d0d0d;border:12px solid #8b5cf6;border-radius:40px;display:flex;align-items:center;justify-content:center;transform:rotateY(180deg);">
+            <h1 style="font-size:130px;font-weight:900;color:#c084fc;">${lastName}</h1>
+          </div>
+        </div>
+      </div>`;
+    let flipped = false;
+    document.getElementById('card').addEventListener('click', ()=>{
+      flipped = !flipped;
+      document.getElementById('card').style.transform = flipped ? 'rotateY(180deg)' : 'rotateY(0deg)';
+      if(flipped){
+        setTimeout(()=>{
+          document.body.innerHTML = `
+            <div style="position:fixed;inset:0;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;">
+              <h1 style="font-size:11vw;font-weight:900;line-height:1.2;">Your world<br>ends here.</h1>
+            </div>`;
+        },1800);
+      }
+    });
+  },4500);
+}
+
+function explode(c){
+  for(let i=0;i<80;i++){
+    const p = new THREE.Mesh(
+      new THREE.SphereGeometry(0.15,8,8),
+      new THREE.MeshBasicMaterial({color:0xe0a8ff})
+    );
+    p.position.copy(c.position);
+    p.userData.vel = new THREE.Vector3(
+      (Math.random()-0.5)*35,
+      (Math.random()-0.5)*35,
+      (Math.random()-0.5)*35
+    );
+    scene.add(p);
+    particles.push(p);
+  }
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  cubes.forEach(c=>{c.rotation.y+=0.01; c.rotation.x+=0.006;});
+  particles = particles.filter(p=>{
+    p.position.add(p.userData.vel);
+    p.userData.vel.multiplyScalar(0.95);
+    p.scale.multiplyScalar(0.94);
+    if(p.scale.x < 0.01){
+      scene.remove(p);
+      return false;
+    }
+    return true;
+  });
+  renderer.render(scene, camera);
+}
+</script>
+</body>
+</html>
